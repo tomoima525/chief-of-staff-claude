@@ -185,7 +185,8 @@ if [[ -n "${REAL_OPENCODE:-}" ]]; then
            "git commit -m x" "rm -rf ." "curl x" \
            "git diff /etc/passwd /dev/null" "git diff ../../x y" "git diff src/../../x y" "git diff .. y" \
            'git diff "/etc/passwd" x' "git diff '../x' y" "git diff ~/.ssh/id_rsa x" 'git diff $HOME/x y' \
-           'git diff `pwd`/x y' 'git diff \/etc/passwd x' "ls /etc" "ls ~/.ssh" "ls .." "ls src/.." "git diff ./.. y"; do
+           'git diff `pwd`/x y' 'git diff \/etc/passwd x' "ls /etc" "ls ~/.ssh" "ls .." "ls src/.." "git diff ./.. y" \
+           "$(printf 'git diff\t/etc/passwd\t/dev/null')" "$(printf 'ls\t~/.ssh')" "$(printf 'git log\n/etc/x')"; do
     check "bash denied: $c" test "$(decide bash "$c")" = deny
   done
 

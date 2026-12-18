@@ -119,7 +119,7 @@ How it stays inside the same security model:
   programs (`--output`, `--ext-diff`, `--textconv`, `--no-index`, `--git-dir`, ...) are denied, so an
   edit cannot turn into running a command in opencode, git or the Claude Code worker. On macOS opencode
   matches these file rules without case, like the filesystem.
-- Commands may not take absolute, `~`, `..` or `$`-expanded paths, since `git diff` with a path outside
+- Commands may not take absolute, `~`, `..` or `$`-expanded paths (or contain tabs or newlines), since `git diff` with a path outside
   the worktree silently reads it with `--no-index`. Git ranges such as `main..HEAD` still work.
 - `oc-run` sets `OPENCODE_DISABLE_PROJECT_CONFIG=1`, so the repository's own `opencode.json` and
   `.opencode/` (MCP servers, plugins, formatters, LSP, agents) are not loaded, and it refuses to start

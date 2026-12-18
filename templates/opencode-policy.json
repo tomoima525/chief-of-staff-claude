@@ -75,7 +75,10 @@
           "*`*": "deny",
           "*\\*": "deny",
           "* .. *": "deny",
-          "*/..*": "deny"
+          "*/..*": "deny",
+          "*\t*": "deny",
+          "*\n*": "deny",
+          "*\r*": "deny"
         },
         "webfetch": "deny",
         "websearch": "deny",
