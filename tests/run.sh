@@ -136,6 +136,8 @@ refuses "new .opencode plugin"      .opencode/plugins/x/index.ts
 refuses "nested .opencode"          pkg/.opencode/opencode.json
 refuses "new .gitattributes"        pkg/.gitattributes
 refuses "new .gitmodules"           .gitmodules
+refuses "differently cased config"   Pkg/.GitAttributes
+refuses "uppercase opencode.json"   OPENCODE.JSON
 mkdir -p "$ws/app/sub" && echo x > "$ws/app/.gitattributes"
 expect_out "oc-run refuses from a subdirectory" "uncommitted changes" bash -c "cd '$ws/app/sub' && '$oc' 'task'"
 rm -rf "$ws/app/.gitattributes" "$ws/app/sub"
@@ -169,15 +171,21 @@ if [[ -n "${REAL_OPENCODE:-}" ]]; then
   done
   for f in .git .git/config .gitattributes pkg/.gitattributes .gitmodules opencode.json opencode.jsonc \
            .opencode/plugins/x/index.ts pkg/.opencode/opencode.json "$ws/app/.git/hooks/pre-commit" \
-           "$ws/app/.opencode/opencode.json" "$ws/app/opencode.json"; do
+           "$ws/app/.opencode/opencode.json" "$ws/app/opencode.json" .claude/settings.json \
+           pkg/.claude/settings.local.json "$ws/app/.claude/settings.json" .mcp.json CLAUDE.md \
+           pkg/CLAUDE.md CLAUDE.local.md .envrc; do
     check "edit denied: $f" test "$(decide edit "$f")" = deny
   done
-  for c in "git status" "git status --short" "git diff" "git diff HEAD~1 -- src" "git log" "git log --oneline -5" "ls" "ls -la"; do
+  for c in "git status" "git status --short" "git diff" "git diff HEAD~1 -- src" "git log" "git log --oneline -5" "ls" "ls -la" \
+           "git diff HEAD..main" "git log origin/main..HEAD" "git diff main...feature -- src/app.ts" "ls src/lib"; do
     check "bash allowed: $c" test "$(decide bash "$c")" = allow
   done
   for c in "git diff --output=/tmp/x" "git log --output /tmp/x" "git diff --ext-diff" "git diff --textconv" \
            "git diff --no-index /etc/passwd x" "git log --git-dir=/tmp/x" "git -c core.pager=sh log" \
-           "git commit -m x" "rm -rf ." "curl x"; do
+           "git commit -m x" "rm -rf ." "curl x" \
+           "git diff /etc/passwd /dev/null" "git diff ../../x y" "git diff src/../../x y" "git diff .. y" \
+           'git diff "/etc/passwd" x' "git diff '../x' y" "git diff ~/.ssh/id_rsa x" 'git diff $HOME/x y' \
+           'git diff `pwd`/x y' 'git diff \/etc/passwd x' "ls /etc" "ls ~/.ssh" "ls .." "ls src/.." "git diff ./.. y"; do
     check "bash denied: $c" test "$(decide bash "$c")" = deny
   done
 

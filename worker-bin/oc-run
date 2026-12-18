@@ -32,10 +32,11 @@ msg="$*"
 [[ -n "$msg" ]] || cos_die 'usage: oc-run [--continue] "<task>"'
 
 # Uncommitted changes to files that make opencode or git run code. fsmonitor is
-# disabled so a planted git config cannot run anything during this check.
+# disabled so a planted git config cannot run anything during this check; icase because
+# macOS volumes ignore case (.GitAttributes is .gitattributes there).
 risky="$(git -c core.fsmonitor=false status --porcelain --untracked-files=all -- \
-  ':(top,glob)**/opencode.json' ':(top,glob)**/opencode.jsonc' ':(top,glob)**/.opencode/**' \
-  ':(top,glob)**/.gitattributes' ':(top,glob)**/.gitmodules' 2>/dev/null)" \
+  ':(top,glob,icase)**/opencode.json' ':(top,glob,icase)**/opencode.jsonc' ':(top,glob,icase)**/.opencode/**' \
+  ':(top,glob,icase)**/.gitattributes' ':(top,glob,icase)**/.gitmodules' 2>/dev/null)" \
   || cos_die "git status failed"
 [[ -z "$risky" ]] || cos_die "uncommitted changes to opencode/git config; review them first:
 $risky"

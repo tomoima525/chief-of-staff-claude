@@ -3,10 +3,14 @@
     "cos-worker": {
       "mode": "primary",
       "description": "Locked-down sub-agent called by a Claude Code worker session through oc-run",
-      "prompt": "You are a coding sub-agent working inside a git worktree. Only read and edit files inside the current directory. Do not try to run commands that are not allowed; say what you would run instead. Do not edit git metadata, .gitattributes or opencode configuration. When done, summarize the files you changed.",
+      "prompt": "You are a coding sub-agent working inside a git worktree. Only read and edit files inside the current directory. Do not try to run commands that are not allowed; say what you would run instead. Do not edit git metadata, .gitattributes, or opencode, Claude Code or direnv configuration. Only pass paths inside the current directory to commands, as relative paths without '..'. When done, summarize the files you changed.",
       "permission": {
         "*": "deny",
-        "read": { "*": "allow", "*.env": "deny", "*.env.*": "deny" },
+        "read": {
+          "*": "allow",
+          "*.env": "deny",
+          "*.env.*": "deny"
+        },
         "glob": "allow",
         "grep": "allow",
         "list": "allow",
@@ -25,7 +29,17 @@
           "*/opencode.json": "deny",
           "*/opencode.jsonc": "deny",
           ".opencode/*": "deny",
-          "*/.opencode/*": "deny"
+          "*/.opencode/*": "deny",
+          ".claude/*": "deny",
+          "*/.claude/*": "deny",
+          ".mcp.json": "deny",
+          "*/.mcp.json": "deny",
+          "CLAUDE.md": "deny",
+          "*/CLAUDE.md": "deny",
+          "CLAUDE.local.md": "deny",
+          "*/CLAUDE.local.md": "deny",
+          ".envrc": "deny",
+          "*/.envrc": "deny"
         },
         "todowrite": "allow",
         "bash": {
@@ -44,7 +58,24 @@
           "*--no-index*": "deny",
           "*--exec-path*": "deny",
           "*--git-dir*": "deny",
-          "*--work-tree*": "deny"
+          "*--work-tree*": "deny",
+          "* /*": "deny",
+          "* ~*": "deny",
+          "*\"/*": "deny",
+          "*\"~*": "deny",
+          "*'/*": "deny",
+          "*'~*": "deny",
+          "*=/*": "deny",
+          "*=~*": "deny",
+          "*../*": "deny",
+          "* ..": "deny",
+          "*\"..\"*": "deny",
+          "*'..'*": "deny",
+          "*$*": "deny",
+          "*`*": "deny",
+          "*\\*": "deny",
+          "* .. *": "deny",
+          "*/..*": "deny"
         },
         "webfetch": "deny",
         "websearch": "deny",

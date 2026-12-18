@@ -114,9 +114,13 @@ How it stays inside the same security model:
   locked down separately by `~/cos/opencode-policy.json`: a dedicated `cos-worker` agent that may read,
   search and edit files in the worktree, run only `git status/diff/log` and `ls`, and is denied
   everything else (`*` → deny, no web access, no directories outside the worktree, no `.env` files).
-- It may not edit `.git`, `.gitattributes`, `.gitmodules`, `opencode.json(c)` or `.opencode/`, and git
-  flags that write files or run external programs (`--output`, `--ext-diff`, `--textconv`,
-  `--no-index`, `--git-dir`, ...) are denied, so an edit cannot turn into running a command.
+- It may not edit `.git`, `.gitattributes`, `.gitmodules`, `opencode.json(c)`, `.opencode/`, `.claude/`,
+  `.mcp.json`, `CLAUDE.md`, `CLAUDE.local.md` or `.envrc`, and git flags that write files or run external
+  programs (`--output`, `--ext-diff`, `--textconv`, `--no-index`, `--git-dir`, ...) are denied, so an
+  edit cannot turn into running a command in opencode, git or the Claude Code worker. On macOS opencode
+  matches these file rules without case, like the filesystem.
+- Commands may not take absolute, `~`, `..` or `$`-expanded paths, since `git diff` with a path outside
+  the worktree silently reads it with `--no-index`. Git ranges such as `main..HEAD` still work.
 - `oc-run` sets `OPENCODE_DISABLE_PROJECT_CONFIG=1`, so the repository's own `opencode.json` and
   `.opencode/` (MCP servers, plugins, formatters, LSP, agents) are not loaded, and it refuses to start
   while any of those files, `.gitattributes` or `.gitmodules` have uncommitted changes. Anything
