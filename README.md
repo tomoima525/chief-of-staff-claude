@@ -114,10 +114,17 @@ How it stays inside the same security model:
   locked down separately by `~/cos/opencode-policy.json`: a dedicated `cos-worker` agent that may read,
   search and edit files in the worktree, run only `git status/diff/log` and `ls`, and is denied
   everything else (`*` → deny, no web access, no directories outside the worktree, no `.env` files).
-- The policy is passed with `OPENCODE_CONFIG_CONTENT`, which opencode loads after the repository's
-  own `opencode.json` and `.opencode/` agents. A repository that ships a looser `cos-worker` agent or a
-  looser global permission cannot loosen it, and cannot replace the agent's prompt
-  (checked against opencode 1.19 in `tests/run.sh`). Admin-managed opencode config still wins over it.
+- It may not edit `.git`, `.gitattributes`, `.gitmodules`, `opencode.json(c)` or `.opencode/`, and git
+  flags that write files or run external programs (`--output`, `--ext-diff`, `--textconv`,
+  `--no-index`, `--git-dir`, ...) are denied, so an edit cannot turn into running a command.
+- `oc-run` sets `OPENCODE_DISABLE_PROJECT_CONFIG=1`, so the repository's own `opencode.json` and
+  `.opencode/` (MCP servers, plugins, formatters, LSP, agents) are not loaded, and it refuses to start
+  while any of those files, `.gitattributes` or `.gitmodules` have uncommitted changes. Anything
+  opencode or anyone else put there has to be reviewed and committed before the next run.
+- The policy is passed with `OPENCODE_CONFIG_CONTENT`. Even when project config is loaded (e.g. by
+  running `opencode` yourself), a repository that ships a looser `cos-worker` agent or a looser global
+  permission cannot loosen it, and cannot replace the agent's prompt (checked against opencode 1.19
+  in `tests/run.sh`). Admin-managed opencode config still wins over it.
 - The policy uses only `allow` and `deny`, never `ask`, so a non-interactive run never waits on
   (or silently decides) an approval.
 - The task is passed after `--`, so it can never be read as an opencode flag such as `--auto`.
@@ -127,7 +134,7 @@ How it stays inside the same security model:
 
 To let opencode run your tests, add the commands to the `bash` section of
 `~/cos/opencode-policy.json` (e.g. `"npm test*": "allow"`). Check the result with
-`OPENCODE_CONFIG_CONTENT="$(jq -c . ~/cos/opencode-policy.json)" opencode debug agent cos-worker`.
+`OPENCODE_DISABLE_PROJECT_CONFIG=1 OPENCODE_CONFIG_CONTENT="$(jq -c . ~/cos/opencode-policy.json)" opencode debug agent cos-worker`.
 
 opencode uses its own model provider credentials, stored on this machine; the same caveat about
 credentials on the machine applies.

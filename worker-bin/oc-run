@@ -5,9 +5,12 @@
 #   oc-run --continue "<message>" continue the last opencode session here
 #
 # The policy in $COS_HOME/opencode-policy.json is passed with OPENCODE_CONFIG_CONTENT,
-# which loads after the repository's own opencode config, and the dedicated agent
-# cos-worker is always used. The task is passed after "--", so it can never be read
-# as an opencode flag (e.g. --auto).
+# and the dedicated agent cos-worker is always used. The repository's own opencode
+# config (opencode.json, .opencode/: MCP servers, plugins, formatters, LSP) is not
+# loaded, and oc-run refuses to start while opencode config, .gitattributes or
+# .gitmodules have uncommitted changes, so nothing opencode wrote can run before the
+# worker has reviewed it. The task is passed after "--", so it can never be read as
+# an opencode flag (e.g. --auto).
 set -euo pipefail
 # shellcheck source=lib/common.sh
 source "$(dirname "$0")/../lib/common.sh"
@@ -28,6 +31,16 @@ fi
 msg="$*"
 [[ -n "$msg" ]] || cos_die 'usage: oc-run [--continue] "<task>"'
 
+# Uncommitted changes to files that make opencode or git run code. fsmonitor is
+# disabled so a planted git config cannot run anything during this check.
+risky="$(git -c core.fsmonitor=false status --porcelain --untracked-files=all -- \
+  ':(top,glob)**/opencode.json' ':(top,glob)**/opencode.jsonc' ':(top,glob)**/.opencode/**' \
+  ':(top,glob)**/.gitattributes' ':(top,glob)**/.gitmodules' 2>/dev/null)" \
+  || cos_die "git status failed"
+[[ -z "$risky" ]] || cos_die "uncommitted changes to opencode/git config; review them first:
+$risky"
+
 policy_json="$(jq -c . "$policy")" || cos_die "invalid JSON: $policy"
 export OPENCODE_CONFIG_CONTENT="$policy_json"
-exec "$oc" run --pure --agent cos-worker "${cont[@]}" -- "$msg"
+export OPENCODE_DISABLE_PROJECT_CONFIG=1
+exec "$oc" run --pure --agent cos-worker ${cont[@]+"${cont[@]}"} -- "$msg"

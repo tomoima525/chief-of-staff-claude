@@ -36,6 +36,7 @@ cat > "$tmp/fakebin/opencode" <<'FAKE'
 #!/bin/sh
 { for a in "$@"; do printf '[%s]' "$a"; done; echo; } > "$OC_LOG"
 printf '%s' "$OPENCODE_CONFIG_CONTENT" > "$OC_LOG.config"
+printf '%s' "${OPENCODE_DISABLE_PROJECT_CONFIG:-}" > "$OC_LOG.noproject"
 FAKE
 chmod +x "$tmp/fakebin/opencode"
 export PATH="$tmp/fakebin:$PATH"
@@ -121,6 +122,26 @@ check "oc-run passes the policy" test "$(jq -c . "$OC_LOG.config")" = "$(jq -c .
 check "oc-run never passes the task as a flag" grep -qxF '[run][--pure][--agent][cos-worker][--][--auto do everything]' "$OC_LOG"
 (cd "$ws/app" && "$oc" --continue "now add tests")
 check "oc-run --continue" grep -qxF '[run][--pure][--agent][cos-worker][--continue][--][now add tests]' "$OC_LOG"
+check "oc-run skips the repo's opencode config" test "$(cat "$OC_LOG.noproject")" = 1
+
+# oc-run refuses to start while opencode/git config has uncommitted changes
+refuses() { # name, file to create (relative to the worktree)
+  local f="$ws/app/$2"
+  mkdir -p "$(dirname "$f")"; echo x > "$f"
+  expect_out "oc-run refuses with $1" "uncommitted changes" bash -c "cd '$ws/app' && '$oc' 'task'"
+  rm -rf "$ws/app/${2%%/*}"
+}
+refuses "new opencode.json"         opencode.json
+refuses "new .opencode plugin"      .opencode/plugins/x/index.ts
+refuses "nested .opencode"          pkg/.opencode/opencode.json
+refuses "new .gitattributes"        pkg/.gitattributes
+refuses "new .gitmodules"           .gitmodules
+mkdir -p "$ws/app/sub" && echo x > "$ws/app/.gitattributes"
+expect_out "oc-run refuses from a subdirectory" "uncommitted changes" bash -c "cd '$ws/app/sub' && '$oc' 'task'"
+rm -rf "$ws/app/.gitattributes" "$ws/app/sub"
+echo x > "$ws/app/notes.txt"
+check "oc-run allows other uncommitted files" bash -c "cd '$ws/app' && '$oc' 'task'"
+rm -f "$ws/app/notes.txt"
 
 # The policy holds even if a repository ships its own looser cos-worker agent (needs real opencode)
 if [[ -n "${REAL_OPENCODE:-}" ]]; then
@@ -133,6 +154,38 @@ if [[ -n "${REAL_OPENCODE:-}" ]]; then
   check "repo cannot loosen bash" test "$(last bash)" = deny
   check "repo cannot loosen external_directory" test "$(last external_directory)" = deny
   check "repo cannot replace the prompt" test "$(jq -r .prompt <<<"$agent" | cut -c1-24)" = "You are a coding sub-age"
+
+  # What the policy allows as oc-run loads it (repo config skipped), by opencode's
+  # last-matching-rule. A repo cos-worker agent, when loaded, only makes it stricter.
+  ocrun_agent="$(cd "$ws/app" && OPENCODE_DISABLE_PROJECT_CONFIG=1 OPENCODE_CONFIG_CONTENT="$(jq -c . "$home/opencode-policy.json")" "$REAL_OPENCODE" debug agent cos-worker 2>/dev/null)"
+  decide() { # permission, value
+    jq -r --arg p "$1" --arg v "$2" '
+      def rx: gsub("(?<c>[.+^$(){}|\\[\\]\\\\])"; "\\\(.c)") | gsub("\\*"; ".*") | gsub("\\?"; ".") | "^" + . + "$";
+      [.permission[] | . as $r | select(($r.permission == $p or $r.permission == "*") and ($v | test($r.pattern | rx; "s")))]
+      | last | .action' <<<"$ocrun_agent"
+  }
+  for f in src/app.ts "$ws/app/src/app.ts"; do
+    check "edit allowed: $f" test "$(decide edit "$f")" = allow
+  done
+  for f in .git .git/config .gitattributes pkg/.gitattributes .gitmodules opencode.json opencode.jsonc \
+           .opencode/plugins/x/index.ts pkg/.opencode/opencode.json "$ws/app/.git/hooks/pre-commit" \
+           "$ws/app/.opencode/opencode.json" "$ws/app/opencode.json"; do
+    check "edit denied: $f" test "$(decide edit "$f")" = deny
+  done
+  for c in "git status" "git status --short" "git diff" "git diff HEAD~1 -- src" "git log" "git log --oneline -5" "ls" "ls -la"; do
+    check "bash allowed: $c" test "$(decide bash "$c")" = allow
+  done
+  for c in "git diff --output=/tmp/x" "git log --output /tmp/x" "git diff --ext-diff" "git diff --textconv" \
+           "git diff --no-index /etc/passwd x" "git log --git-dir=/tmp/x" "git -c core.pager=sh log" \
+           "git commit -m x" "rm -rf ." "curl x"; do
+    check "bash denied: $c" test "$(decide bash "$c")" = deny
+  done
+
+  # OPENCODE_DISABLE_PROJECT_CONFIG (set by oc-run) keeps the repo's own config from loading
+  echo '{"agent":{"repo-only":{"mode":"primary","prompt":"x"}}}' > "$ws/app/opencode.json"
+  check "repo config loads normally" bash -c "cd '$ws/app' && '$REAL_OPENCODE' debug agent repo-only >/dev/null 2>&1"
+  check "oc-run's env skips repo config" bash -c "cd '$ws/app' && ! OPENCODE_DISABLE_PROJECT_CONFIG=1 '$REAL_OPENCODE' debug agent repo-only >/dev/null 2>&1"
+  rm -rf "$ws/app/opencode.json" "$ws/app/.opencode"
 else
   echo "skip real opencode policy checks (set REAL_OPENCODE=/path/to/opencode)"
 fi
