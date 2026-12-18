@@ -180,6 +180,7 @@ if [[ -n "${REAL_OPENCODE:-}" ]]; then
            "git diff HEAD..main" "git log origin/main..HEAD" "git diff main...feature -- src/app.ts" "ls src/lib"; do
     check "bash allowed: $c" test "$(decide bash "$c")" = allow
   done
+  # shellcheck disable=SC2016  # $HOME and `pwd` are literal inputs the policy must deny unexpanded
   for c in "git diff --output=/tmp/x" "git log --output /tmp/x" "git diff --ext-diff" "git diff --textconv" \
            "git diff --no-index /etc/passwd x" "git log --git-dir=/tmp/x" "git -c core.pager=sh log" \
            "git commit -m x" "rm -rf ." "curl x" \
