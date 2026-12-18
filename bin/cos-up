@@ -23,7 +23,7 @@ esac
 [[ -e "$dir/.git" ]] || cos_die "git repository not found: $dir"
 cos_has_session || cos_die "tmux session $COS_TMUX_SESSION not found; the user needs to run start-cos first"
 
-if cos_running_windows | grep -qxF "$repo"; then
+if grep -qxF "$repo" < <(cos_running_windows); then
   echo "already running: $repo"
   exit 0
 fi
@@ -36,7 +36,7 @@ tmux new-window -d -t "$COS_TMUX_SESSION:" -n "$repo" -c "$dir" \
      --remote-control-session-name-prefix $repo"
 
 sleep "${COS_UP_WAIT:-5}"
-if cos_running_windows | grep -qxF "$repo"; then
+if grep -qxF "$repo" < <(cos_running_windows); then
   echo "started: $repo (session names start with ${repo}-)"
   echo "if it is stuck on a first-run prompt, the user must run 'claude remote-control' in $dir once"
 else

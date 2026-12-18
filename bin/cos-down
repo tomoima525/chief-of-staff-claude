@@ -10,7 +10,7 @@ repo="${1:-}"
 [[ -n "$repo" ]] || cos_die "usage: cos-down <repo>"
 cos_valid_name "$repo" || cos_die "invalid or reserved name: $repo"
 
-if cos_running_windows | grep -qxF "$repo"; then
+if grep -qxF "$repo" < <(cos_running_windows); then
   tmux kill-window -t "$COS_TMUX_SESSION:$repo"
   echo "stopped: $repo"
 else
