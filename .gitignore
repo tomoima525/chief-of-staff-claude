@@ -1,0 +1,25 @@
+# OS / editor
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*~
+.idea/
+.vscode/
+
+# Backups and temp files written by bin/install-user-settings (and similar)
+*.bak.*
+*.tmp
+
+# Logs from local runs (tests write to a mktemp dir, but just in case)
+*.log
+
+# Local Claude Code / opencode state, e.g. from running `claude remote-control` in this checkout
+.claude/settings.local.json
+.claude/worktrees/
+.opencode/
+opencode.json
+
+# Local secrets
+.env
+.env.*

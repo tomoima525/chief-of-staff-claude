@@ -1,0 +1,29 @@
+{
+  "isolatePeerMachines": true,
+  "permissions": {
+    "deny": [
+      "Read(./.env*)",
+      "Read(~/.aws/**)",
+      "Read(~/.ssh/**)",
+      "Bash(git push*main*)",
+      "Bash(git push*master*)",
+      "Bash(git push*--force*)",
+      "Bash(rm -rf*)",
+      "Bash(cdk deploy*)",
+      "Bash(npx cdk deploy*)",
+      "Bash(cdk destroy*)",
+      "Bash(npx cdk destroy*)",
+      "Bash(terraform apply*)",
+      "Bash(terraform destroy*)",
+      "Bash(aws * delete*)",
+      "Bash(aws * terminate*)",
+      "Bash(kubectl delete*)",
+      "Bash(opencode *)",
+      "Read(~/.local/share/opencode/**)",
+      "Read(~/.config/opencode/**)"
+    ],
+    "allow": [
+      "Bash(oc-run *)"
+    ]
+  }
+}

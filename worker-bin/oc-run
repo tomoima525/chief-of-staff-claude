@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# Run opencode as a locked-down sub-agent from a Claude Code worker session.
+#
+#   oc-run "<task>"               start a new opencode session in the current worktree
+#   oc-run --continue "<message>" continue the last opencode session here
+#
+# The policy in $COS_HOME/opencode-policy.json is passed with OPENCODE_CONFIG_CONTENT,
+# which loads after the repository's own opencode config, and the dedicated agent
+# cos-worker is always used. The task is passed after "--", so it can never be read
+# as an opencode flag (e.g. --auto).
+set -euo pipefail
+# shellcheck source=lib/common.sh
+source "$(dirname "$0")/../lib/common.sh"
+
+oc="${COS_OPENCODE_BIN:-opencode}"
+policy="$COS_HOME/opencode-policy.json"
+
+command -v "$oc" >/dev/null || cos_die "opencode not found: $oc"
+command -v jq >/dev/null || cos_die "jq is required"
+[[ -f "$policy" ]] || cos_die "policy not found: $policy"
+git rev-parse --is-inside-work-tree >/dev/null 2>&1 || cos_die "run oc-run inside a git worktree"
+
+cont=()
+if [[ "${1:-}" == "--continue" ]]; then
+  cont=(--continue)
+  shift
+fi
+msg="$*"
+[[ -n "$msg" ]] || cos_die 'usage: oc-run [--continue] "<task>"'
+
+policy_json="$(jq -c . "$policy")" || cos_die "invalid JSON: $policy"
+export OPENCODE_CONFIG_CONTENT="$policy_json"
+exec "$oc" run --pure --agent cos-worker "${cont[@]}" -- "$msg"

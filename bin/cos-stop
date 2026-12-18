@@ -1,0 +1,74 @@
+#!/usr/bin/env bash
+# Check for leftover work, then stop the whole CoS tmux session.
+# Run this yourself in a local terminal; the CoS must not run it.
+#
+#   cos-stop      show status, then stop after a y/N prompt
+#   cos-stop -n   check only, don't stop
+#   cos-stop -f   stop without asking
+set -uo pipefail
+# shellcheck source=lib/common.sh
+source "$(dirname "$0")/../lib/common.sh"
+
+mode="ask"
+case "${1:-}" in
+  -f) mode="force" ;;
+  -n) mode="dry" ;;
+  "") ;;
+  *) cos_die "usage: cos-stop [-f | -n]" ;;
+esac
+
+echo "== Running windows"
+if cos_has_session; then
+  servers="$(cos_running_windows | grep -vxE 'awake|cos' || true)"
+  if [[ -n "$servers" ]]; then
+    while read -r w; do echo "  $w"; done <<<"$servers"
+  else
+    echo "  (no repository servers)"
+  fi
+else
+  echo "  tmux session $COS_TMUX_SESSION is not running"
+fi
+
+echo
+echo "== Worktrees"
+report="$(
+  while read -r name; do
+    [[ -n "$name" ]] || continue
+    dir="$(cos_repo_path "$name" 2>/dev/null)" || { echo "  [$name] invalid entry in repos.txt"; continue; }
+    [[ -e "$dir/.git" ]] || { echo "  [$name] not found: $dir"; continue; }
+
+    while read -r wt; do
+      [[ -d "$wt" ]] || continue
+      branch="$(git -C "$wt" branch --show-current 2>/dev/null)"
+      [[ -n "$branch" ]] || branch="(detached)"
+      dirty="$(git -C "$wt" status --porcelain 2>/dev/null | wc -l | tr -d ' ')"
+      unpushed="$(git -C "$wt" rev-list --count HEAD --not --remotes 2>/dev/null || echo 0)"
+      if [[ "$dirty" != "0" || "$unpushed" != "0" ]]; then
+        label="${wt#"$dir"}"; label="${label:-/}"
+        echo "  ! [$name] $label  branch=$branch  uncommitted=$dirty  unpushed=$unpushed"
+      fi
+    done < <(git -C "$dir" worktree list --porcelain | awk '/^worktree /{ sub(/^worktree /, ""); print }')
+  done < <(cos_repo_names)
+)"
+
+if [[ -n "$report" ]]; then echo "$report"; else echo "  nothing left over"; fi
+leftover=0; grep -q '^  ! ' <<<"$report" && leftover=1
+
+echo
+case "$mode" in
+  dry)
+    echo "check only (-n); not stopping"
+    exit 0 ;;
+  ask)
+    if [[ "$leftover" == 1 ]]; then
+      echo "There is uncommitted or unpushed work. Stopping will not delete it; it stays where listed above."
+    fi
+    read -r -p "Stop the CoS? [y/N] " ans
+    [[ "$ans" =~ ^[Yy]$ ]] || { echo "aborted"; exit 0; } ;;
+esac
+
+if cos_has_session; then
+  tmux kill-session -t "$COS_TMUX_SESSION" && echo "stopped"
+else
+  echo "nothing to stop"
+fi

@@ -1,0 +1,28 @@
+{
+  "agent": {
+    "cos-worker": {
+      "mode": "primary",
+      "description": "Locked-down sub-agent called by a Claude Code worker session through oc-run",
+      "prompt": "You are a coding sub-agent working inside a git worktree. Only read and edit files inside the current directory. Do not try to run commands that are not allowed; say what you would run instead. When done, summarize the files you changed.",
+      "permission": {
+        "*": "deny",
+        "read": { "*": "allow", "*.env": "deny", "*.env.*": "deny" },
+        "glob": "allow",
+        "grep": "allow",
+        "list": "allow",
+        "edit": "allow",
+        "todowrite": "allow",
+        "bash": {
+          "*": "deny",
+          "git status*": "allow",
+          "git diff*": "allow",
+          "git log*": "allow",
+          "ls *": "allow"
+        },
+        "webfetch": "deny",
+        "websearch": "deny",
+        "external_directory": "deny"
+      }
+    }
+  }
+}

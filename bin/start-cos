@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+# Start the Chief of Staff. Run this yourself in a local terminal before you leave.
+# Starts only the keep-awake helper and the CoS session; repository servers are
+# started later by the CoS with cos-up.
+#
+# Safe to run again: if the tmux session exists but the cos or awake window is
+# gone (stopped by hand, crashed), it is recreated. Repository servers are left alone.
+#
+#   start-cos            start or repair, then attach
+#   start-cos --detach   start or repair without attaching
+set -euo pipefail
+# shellcheck source=lib/common.sh
+source "$(dirname "$0")/../lib/common.sh"
+
+attach=1
+case "${1:-}" in
+  --detach|-d) attach=0 ;;
+  "") ;;
+  *) cos_die "usage: start-cos [--detach]" ;;
+esac
+
+command -v tmux >/dev/null || cos_die "tmux is required"
+command -v "$COS_CLAUDE_BIN" >/dev/null || cos_die "claude not found: $COS_CLAUDE_BIN"
+
+cos_cmd="PATH=\"$COS_HOME/bin:\$PATH\" $COS_CLAUDE_BIN --remote-control --name $COS_SESSION_NAME"
+awake_cmd="$(cos_keep_awake_cmd)"
+
+if ! cos_has_session; then
+  tmux new-session -d -s "$COS_TMUX_SESSION" -n cos -c "$COS_HOME" "$cos_cmd"
+  echo "started: cos"
+  if [[ -n "$awake_cmd" ]]; then
+    tmux new-window -d -t "$COS_TMUX_SESSION:" -n awake "$awake_cmd"
+    echo "started: awake ($awake_cmd)"
+  fi
+else
+  windows="$(cos_running_windows)"
+  if ! grep -qxF cos <<<"$windows"; then
+    tmux new-window -d -t "$COS_TMUX_SESSION:" -n cos -c "$COS_HOME" "$cos_cmd"
+    echo "restored: cos"
+  fi
+  if [[ -n "$awake_cmd" ]] && ! grep -qxF awake <<<"$windows"; then
+    tmux new-window -d -t "$COS_TMUX_SESSION:" -n awake "$awake_cmd"
+    echo "restored: awake ($awake_cmd)"
+  fi
+fi
+
+[[ -n "$awake_cmd" ]] || echo "warning: no keep-awake tool found; make sure this machine does not sleep" >&2
+
+if [[ "$attach" == 1 ]]; then
+  tmux select-window -t "$COS_TMUX_SESSION:cos"
+  exec tmux attach -t "$COS_TMUX_SESSION"
+fi

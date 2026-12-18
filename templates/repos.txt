@@ -1,0 +1,9 @@
+# Repositories the CoS may operate on.
+# Format: <name> <path>
+#   name  letters, digits, - and _ only; also used as the tmux window name and session name prefix
+#   path  absolute, ~/..., or relative to COS_WORKSPACE in cos.conf
+# Edit this file yourself. The CoS cannot edit it.
+#
+# my-app        my-app
+# my-app-infra  projects/my-app-infra
+# my-site       ~/src/my-site

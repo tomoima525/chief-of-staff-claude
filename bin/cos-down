@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Stop a repository's Remote Control server.
+#
+#   cos-down <repo>
+set -euo pipefail
+# shellcheck source=lib/common.sh
+source "$(dirname "$0")/../lib/common.sh"
+
+repo="${1:-}"
+[[ -n "$repo" ]] || cos_die "usage: cos-down <repo>"
+cos_valid_name "$repo" || cos_die "invalid or reserved name: $repo"
+
+if cos_running_windows | grep -qxF "$repo"; then
+  tmux kill-window -t "$COS_TMUX_SESSION:$repo"
+  echo "stopped: $repo"
+else
+  echo "not running: $repo"
+fi

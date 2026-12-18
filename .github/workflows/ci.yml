@@ -1,0 +1,26 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install dependencies (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y tmux shellcheck jq
+      - name: Install dependencies (macOS)
+        if: runner.os == 'macOS'
+        run: brew install tmux shellcheck jq
+      - name: Install opencode
+        run: npm install -g opencode-ai
+      - name: shellcheck
+        run: shellcheck -x install.sh lib/common.sh bin/* worker-bin/* tests/run.sh
+      - name: tests
+        run: REAL_OPENCODE="$(command -v opencode)" tests/run.sh

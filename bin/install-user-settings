@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Merge the shared safety rules in $COS_HOME/user-settings.json into ~/.claude/settings.json.
+# Existing settings are kept; allow and deny rules are added without duplicates. A backup is taken first.
+set -euo pipefail
+# shellcheck source=lib/common.sh
+source "$(dirname "$0")/../lib/common.sh"
+
+src="$COS_HOME/user-settings.json"
+dst="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/settings.json"
+
+command -v jq >/dev/null || cos_die "jq is required"
+[[ -f "$src" ]] || cos_die "not found: $src"
+
+mkdir -p "$(dirname "$dst")"
+[[ -f "$dst" ]] || echo '{}' > "$dst"
+backup="$dst.bak.$(date +%Y%m%d%H%M%S)"
+cp "$dst" "$backup"
+
+jq -s '
+  .[0] as $cur | .[1] as $add
+  | $cur * ($add | del(.permissions))
+  | .permissions.allow = ((($cur.permissions.allow // []) + ($add.permissions.allow // [])) | unique)
+  | .permissions.deny = ((($cur.permissions.deny // []) + ($add.permissions.deny // [])) | unique)
+' "$dst" "$src" > "$dst.tmp" && mv "$dst.tmp" "$dst"
+
+echo "updated: $dst (backup: $backup)"
+jq '{isolatePeerMachines, allow: .permissions.allow, deny: .permissions.deny}' "$dst"

@@ -1,0 +1,22 @@
+{
+  "permissions": {
+    "defaultMode": "default",
+    "allow": [
+      "Bash(cos-up *)",
+      "Bash(cos-down *)",
+      "Bash(cos-ls)"
+    ],
+    "deny": [
+      "Edit",
+      "Write",
+      "NotebookEdit",
+      "Bash(cos-stop*)",
+      "Bash(start-cos*)",
+      "Bash(install-user-settings*)",
+      "Bash(tmux send-keys*)",
+      "Bash(tmux kill-*)",
+      "Bash(git push*)",
+      "Bash(gh pr merge*)"
+    ]
+  }
+}

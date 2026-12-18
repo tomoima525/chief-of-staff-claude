@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+# Start a repository's Remote Control server in a new tmux window.
+# Only repositories registered in repos.txt can be started.
+#
+#   cos-up <repo>
+set -euo pipefail
+# shellcheck source=lib/common.sh
+source "$(dirname "$0")/../lib/common.sh"
+
+repo="${1:-}"
+[[ -n "$repo" ]] || cos_die "usage: cos-up <repo>"
+cos_valid_name "$repo" || cos_die "invalid repository name: $repo"
+
+[[ "$COS_PERMISSION_MODE" != "bypassPermissions" ]] \
+  || cos_die "refusing to start with bypassPermissions; change COS_PERMISSION_MODE in cos.conf"
+
+rc=0; dir="$(cos_repo_path "$repo")" || rc=$?
+case "$rc" in
+  0) ;;
+  2) cos_die "invalid path for $repo in repos.txt (.. is not allowed)" ;;
+  *) cos_die "unregistered repository: $repo (ask the user to add it to repos.txt)" ;;
+esac
+[[ -e "$dir/.git" ]] || cos_die "git repository not found: $dir"
+cos_has_session || cos_die "tmux session $COS_TMUX_SESSION not found; the user needs to run start-cos first"
+
+if cos_running_windows | grep -qxF "$repo"; then
+  echo "already running: $repo"
+  exit 0
+fi
+
+tmux new-window -d -t "$COS_TMUX_SESSION:" -n "$repo" -c "$dir" \
+  "PATH=\"$COS_HOME/worker-bin:\$PATH\" $COS_CLAUDE_BIN remote-control \
+     --spawn $COS_SPAWN \
+     --capacity $COS_CAPACITY \
+     --permission-mode $COS_PERMISSION_MODE \
+     --remote-control-session-name-prefix $repo"
+
+sleep "${COS_UP_WAIT:-5}"
+if cos_running_windows | grep -qxF "$repo"; then
+  echo "started: $repo (session names start with ${repo}-)"
+  echo "if it is stuck on a first-run prompt, the user must run 'claude remote-control' in $dir once"
+else
+  cos_die "failed to start: $repo"
+fi
